@@ -1,21 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
-# EF5 requires OpenMP. On macOS, the system Apple Clang does not include an
-# OpenMP runtime, so prefer an installed Homebrew GCC when the caller has not
-# selected a compiler explicitly. -DCMAKE_CXX_COMPILER and the CXX environment
-# variable always take precedence over this fallback.
-if(CMAKE_HOST_APPLE
-   AND NOT DEFINED CMAKE_CXX_COMPILER
-   AND "$ENV{CXX}" STREQUAL "")
-  find_program(EF5_HOMEBREW_GXX
-    NAMES g++-16 g++-15 g++-14 g++-13 g++-12
-    HINTS /opt/homebrew/bin /usr/local/bin
-    NO_DEFAULT_PATH)
-  if(EF5_HOMEBREW_GXX)
-    set(CMAKE_CXX_COMPILER "${EF5_HOMEBREW_GXX}" CACHE FILEPATH
-      "C++ compiler selected for EF5 OpenMP support")
-    message(STATUS "EF5: selected Homebrew GCC: ${EF5_HOMEBREW_GXX}")
-  endif()
+if(CMAKE_HOST_APPLE)
+  set(CMAKE_CXX_COMPILER "/opt/homebrew/bin/g++-16")
 endif()
 
 project(EF5 VERSION 1.2.7 LANGUAGES CXX)
@@ -58,35 +44,7 @@ endforeach()
 find_package(ZLIB REQUIRED)
 find_package(TIFF REQUIRED)
 
-# Apple Clang does not ship OpenMP. Help FindOpenMP locate a Homebrew libomp
-# installation while still allowing callers to supply their own hints.
-if(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  find_path(EF5_LIBOMP_INCLUDE_DIR omp.h
-    HINTS /opt/homebrew/opt/libomp/include /usr/local/opt/libomp/include)
-  find_library(EF5_LIBOMP_LIBRARY omp
-    HINTS /opt/homebrew/opt/libomp/lib /usr/local/opt/libomp/lib)
-  if(EF5_LIBOMP_INCLUDE_DIR AND EF5_LIBOMP_LIBRARY)
-    set(OpenMP_CXX_FLAGS "-Xpreprocessor -fopenmp" CACHE STRING
-      "C++ compiler flags for OpenMP")
-    set(OpenMP_CXX_INCLUDE_DIR "${EF5_LIBOMP_INCLUDE_DIR}" CACHE PATH
-      "OpenMP include directory")
-    set(OpenMP_CXX_LIB_NAMES omp CACHE STRING "OpenMP runtime library")
-    set(OpenMP_omp_LIBRARY "${EF5_LIBOMP_LIBRARY}" CACHE FILEPATH
-      "OpenMP runtime library")
-  endif()
-endif()
-
-find_package(OpenMP QUIET COMPONENTS CXX)
-if(NOT OpenMP_CXX_FOUND)
-  if(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    message(FATAL_ERROR
-      "OpenMP was not found for Apple Clang. Install Homebrew libomp or "
-      "configure with -DCMAKE_CXX_COMPILER=/opt/homebrew/bin/g++-15. "
-      "The repository's VS Code settings already select GCC 15.")
-  else()
-    message(FATAL_ERROR "A working C++ OpenMP implementation is required")
-  endif()
-endif()
+find_package(OpenMP REQUIRED COMPONENTS CXX)
 
 # libgeotiff does not consistently install a CMake package across platforms.
 # Prefer pkg-config and fall back to a conventional header/library lookup.
